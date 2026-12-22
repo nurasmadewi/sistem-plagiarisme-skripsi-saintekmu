@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan{% endblock %}
+{% block body %}
+<form class="card" method="post" id="fs">
+<h3 style="margin:0">Penilaian kemiripan</h3>
+<p class="mute" style="margin:4px 0 16px;font-size:13px">Persentase kemiripan hasil pemeriksaan dikelompokkan menjadi tiga tingkat. {% if session.role == 'kaprodi' %}Batas ini hanya berlaku untuk mahasiswa {{ session.prodi }}.{% else %}Ini batas bawaan; kaprodi dapat menetapkan batasnya sendiri untuk prodinya.{% endif %}</p>
+<div class="scale"><i id="b1" class="g"></i><i id="b2" class="o"></i><i id="b3" class="r"></i></div>
+<div class="tbl"><table class="kd lvl"><tr><th>Tingkat</th><th>Kemiripan</th><th>Artinya</th></tr>
+<tr><td><span class="tag g">Diterima</span></td><td>0% sampai <input name="ok" type="number" min="1" max="98" value="{{ cfg.ok }}" required aria-label="Batas Diterima (%)"> %</td><td class="mute">Kemiripan wajar, dokumen boleh dilanjutkan.</td></tr>
+<tr><td><span class="tag o">Perlu revisi</span></td><td><span id="from"></span>% sampai <input name="plag" type="number" min="2" max="99" value="{{ cfg.plag }}" required aria-label="Batas Perlu revisi (%)"> %</td><td class="mute">Ada bagian yang mirip, mahasiswa diminta memperbaiki.</td></tr>
+<tr><td><span class="tag r">Plagiarisme</span></td><td>di atas <span id="from3"></span>%</td><td class="mute">Terlalu mirip, dokumen tidak diterima.</td></tr></table></div>
+{% if session.role == 'admin' %}<div class="adv"><h4>Pengaturan lanjutan</h4>
+<div class="adv-row"><label for="k">Panjang potongan kata</label><input id="k" name="k" type="number" min="2" max="10" value="{{ cfg.k }}" required><p class="adv-d">Dokumen dipotong menjadi rangkaian beberapa kata berurutan (sebanyak angka ini), lalu dicocokkan. Angka kecil lebih sensitif (kata yang sama saja sudah dihitung mirip), angka besar hanya menangkap kalimat yang benar-benar sama. Bawaan 3 kata. Berlaku untuk pemeriksaan berikutnya.</p></div></div>
+{% endif %}
+<p class="st err" id="err"></p>
+<div class="row" style="margin-top:14px"><button id="save">Simpan</button><button name="reset" value="1" class="sec" formnovalidate onclick="return confirm('Kembalikan ke bawaan (Diterima sampai {{ default.ok }}%, Perlu revisi sampai {{ default.plag }}%, {{ default.k }} kata)?')">Kembalikan ke bawaan</button></div></form>
+<script>
+(()=>{const f=document.getElementById('fs'),$=i=>document.getElementById(i);
+ const upd=()=>{const ok=+f.ok.value,pl=+f.plag.value,k=f.k?+f.k.value:5,bad=!(ok>=1&&ok<pl&&pl<=99&&k>=2&&k<=10);
+  $('err').textContent=bad?'Batas Diterima harus lebih kecil dari batas Perlu revisi (angka 1-99), dan panjang potongan 2-10 kata.':'';$('save').disabled=bad;if(bad)return;
+  $('from').textContent=ok+'.01';$('from3').textContent=pl;$('b1').style.flex=ok;$('b2').style.flex=pl-ok;$('b3').style.flex=100-pl};
+ f.addEventListener('input',upd);upd()})();
+</script>{% endblock %}

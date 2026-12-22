@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "_m.html" import ic %}
+{% block title %}Mahasiswa{% endblock %}
+{% block body %}
+<div class="card">
+<div class="card-head"><div><h3 style="margin:0">Mahasiswa {{ session.prodi }}</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">Pilih angkatan untuk melihat data mahasiswa dan hasil pemeriksaannya.</p></div></div>
+<div class="tbl"><table class="kd"><tr><th>Angkatan</th><th>Mahasiswa</th><th>Sudah memeriksa</th><th>Belum memeriksa</th><th>Perlu perhatian</th><th></th></tr>
+{% for g in grup %}<tr><td><a href="/prodi/{{ g.angkatan }}"><b>{{ 'Belum diisi' if g.angkatan == '-' else g.angkatan }}</b></a></td><td>{{ g.total }}</td><td>{{ g.sudah }}</td>
+<td>{% if g.total > g.sudah %}<span class="tag o">{{ g.total - g.sudah }}</span>{% else %}0{% endif %}</td>
+<td>{% if g.perhatian %}<span class="tag r">{{ g.perhatian }}</span>{% else %}0{% endif %}</td>
+<td class="act-col"><a href="/prodi/{{ g.angkatan }}">Lihat mahasiswa</a></td></tr>
+{% else %}<tr><td colspan="6" class="empty-row">Belum ada mahasiswa terdaftar di prodi ini.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

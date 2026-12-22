@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% from "_m.html" import ic, pager with context %}
+{% block title %}Daftar Mahasiswa{% endblock %}
+{% block body %}
+<div class="card">
+<div class="card-head"><div><h3 style="margin:0">Daftar mahasiswa</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">{{ pg.total }} mahasiswa. Login dengan NIM; password awal adalah tanggal lahir (DDMMYYYY, contoh 17082003).</p></div>
+<div class="row"><button type="button" class="sec add" data-open="dlg-imp">Impor</button>
+<button type="button" class="add" data-open="dlg-add">{{ ic('plus', 16) }} Tambah Mahasiswa</button></div></div>
+<form class="row filter" method="get"><input name="q" value="{{ q }}" placeholder="Cari NIM / nama / program studi" style="min-width:260px"><select name="prodi" onchange="this.form.submit()" aria-label="Program studi"><option value="">Semua program studi</option>{% for p in prodis %}<option {{ 'selected' if p == prodi }}>{{ p }}</option>{% endfor %}</select><select name="angkatan" onchange="this.form.submit()" aria-label="Angkatan"><option value="">Semua angkatan</option>{% for a in angkatans %}<option {{ 'selected' if a == angk }}>{{ a }}</option>{% endfor %}</select><button class="sec">Cari</button>{% if q or prodi or angk %}<a href="/mahasiswa">Reset</a>{% endif %}</form>
+<div class="tbl"><table class="kd"><tr><th>NIM</th><th>Nama</th><th>Program studi</th><th>Angkatan</th><th>Fakultas</th><th>Tanggal lahir</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.username }}</td><td>{{ r.nama or '-' }}</td><td>{{ r.prodi or '-' }}</td><td>{{ r.angkatan or '-' }}</td><td>{{ r.fakultas or '-' }}</td>
+<td>{{ r.lahir[8:10] ~ '-' ~ r.lahir[5:7] ~ '-' ~ r.lahir[:4] if r.lahir else '-' }}</td>
+<td class="act-col"><button type="button" class="ico edit" title="Ubah data" aria-label="Ubah {{ r.nama }}" data-id="{{ r.id }}" data-nim="{{ r.username }}" data-nama="{{ r.nama or '' }}" data-lahir="{{ r.lahir or '' }}" data-prodi="{{ r.prodi or '' }}" data-angkatan="{{ r.angkatan or '' }}" data-fakultas="{{ r.fakultas or '' }}">{{ ic('edit', 16) }}</button>
+<form method="post" onsubmit="return confirm('Hapus mahasiswa {{ r.username }}?')"><input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="{{ r.id }}"><button class="ico" title="Hapus{% if r.ndoc %} (punya {{ r.ndoc }} dokumen){% endif %}" aria-label="Hapus {{ r.nama }}">{{ ic('trash', 16) }}</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="empty-row">{% if q or prodi %}Tidak ada mahasiswa yang cocok.{% else %}Belum ada mahasiswa. Klik <b>Tambah Mahasiswa</b> atau <b>Impor</b> untuk memulai.{% endif %}</td></tr>{% endfor %}</table></div>{{ pager(pg) }}</div>
+
+
+<dialog id="dlg-add"><form method="post"><input type="hidden" name="aksi" value="tambah">
+<h3 style="margin-top:0">Tambah mahasiswa</h3>
+<div class="meta-grid one">
+<label>NIM<input name="nim" required inputmode="numeric" pattern="\d{5,20}" title="Angka 5-20 digit"></label>
+<label>Nama lengkap<input name="nama" required minlength="3"></label>
+<label>Tanggal lahir<input name="lahir" type="date" required></label>
+<label>Program studi<select name="prodi" required><option value="">Pilih program studi</option>{% for p in prodis %}<option>{{ p }}</option>{% endfor %}</select></label>
+<label><span>Angkatan <small class="mute">(kosongkan = dari NIM)</small></span><input name="angkatan" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Contoh 2022"></label>
+<label>Fakultas<input value="{{ fakultas }}" readonly tabindex="-1"></label></div>
+<p class="mute" style="font-size:12px;margin:12px 0 0">Password awal otomatis dari tanggal lahir (DDMMYYYY).</p>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>
+
+<dialog id="dlg-imp"><form method="post" enctype="multipart/form-data"><input type="hidden" name="aksi" value="impor">
+<h3 style="margin-top:0">Impor dari Excel</h3>
+<p class="mute" style="margin-top:0;font-size:13px">Unggah file Excel (.xlsx) dengan kolom <b>NIM, Nama, Tanggal Lahir, Program Studi, Angkatan</b> (angkatan boleh kosong, diambil dari dua digit pertama NIM). Baris pertama berisi judul kolom. Tanggal lahir contoh 17-08-2003. Program studi: Teknik Informatika, Sistem Informasi, atau Sains Data.</p>
+<a class="btn sec" href="/mahasiswa/template.xlsx" style="font-size:13px;padding:7px 14px">Unduh template Excel</a>
+<label class="drop" id="drop-i" style="margin-top:14px"><input type="file" name="file" id="fi" accept=".xlsx" required>
+<span class="drop-ic">{{ ic('file', 26) }}</span><b id="drop-it">Pilih file Excel atau seret ke sini</b><small>.xlsx</small></label>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Impor</button></div></form></dialog>
+
+<dialog id="dlg-edit"><form method="post"><input type="hidden" name="aksi" value="ubah"><input type="hidden" name="id">
+<h3 style="margin-top:0">Ubah mahasiswa <span class="mute" id="e-nim" style="font-weight:400"></span></h3>
+<div class="meta-grid one">
+<label>Nama lengkap<input name="nama" required minlength="3"></label>
+<label>Tanggal lahir<input name="lahir" type="date" required></label>
+<label>Program studi<select name="prodi" required>{% for p in prodis %}<option>{{ p }}</option>{% endfor %}</select></label>
+<label>Angkatan<input name="angkatan" inputmode="numeric" pattern="\d{4}" maxlength="4" required placeholder="Contoh 2022"></label>
+<label>Fakultas<input value="{{ fakultas }}" readonly tabindex="-1"></label></div>
+<label class="chk" style="margin-top:12px;display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" name="reset" value="1"> Setel ulang password ke tanggal lahir</label>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>
+<script>
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.open);d.querySelector('form').reset();d.showModal()});
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d)d.close()});d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())});
+document.querySelectorAll('button.edit').forEach(b=>b.onclick=()=>{const d=document.getElementById('dlg-edit'),f=d.querySelector('form'),x=b.dataset;
+ f.reset();f.id.value=x.id;f.nama.value=x.nama;f.lahir.value=x.lahir;f.prodi.value=x.prodi;f.angkatan.value=x.angkatan;document.getElementById('e-nim').textContent='('+x.nim+')';d.showModal()});
+const fi=document.getElementById('fi'),di=document.getElementById('drop-i');
+fi.onchange=()=>document.getElementById('drop-it').textContent=fi.files[0]?fi.files[0].name:'Pilih file Excel atau seret ke sini';
+['dragenter','dragover'].forEach(n=>di.addEventListener(n,e=>{e.preventDefault();di.classList.add('over')}));
+['dragleave','drop'].forEach(n=>di.addEventListener(n,e=>{e.preventDefault();di.classList.remove('over')}));
+di.addEventListener('drop',e=>{fi.files=e.dataTransfer.files;fi.onchange()});
+</script>
+{% endblock %}

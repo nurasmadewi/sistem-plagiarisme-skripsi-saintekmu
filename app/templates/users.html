@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% from "_m.html" import ic, pager with context %}
+{% block title %}Pengguna{% endblock %}
+{% block body %}
+<div class="card">
+<div class="card-head"><div><h3 style="margin:0">Daftar pengguna</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">{{ pg.total }} akun admin dan kaprodi. Mahasiswa dikelola di menu Daftar Mahasiswa.</p></div>
+<button type="button" class="add" data-open="dlg-add">{{ ic('plus', 16) }} Tambah Pengguna</button></div>
+<form class="row filter" method="get"><input name="q" value="{{ q }}" placeholder="Cari nama / email" style="min-width:260px">
+<select name="role" onchange="this.form.submit()" aria-label="Role"><option value="">Semua role</option>{% for r in roles %}<option {{ 'selected' if r == role }}>{{ r }}</option>{% endfor %}</select>
+<button class="sec">Cari</button>{% if q or role %}<a href="/users">Reset</a>{% endif %}</form>
+<div class="tbl"><table class="kd"><tr><th>Nama</th><th>Email</th><th>Role</th><th>Program studi</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.nama or r.username }}{% if r.id == session.uid %} <small class="mute">(Anda)</small>{% endif %}</td><td>{% if r.email %}{{ r.email }}{% else %}{{ r.username }} <small class="mute">(username)</small>{% endif %}</td>
+<td><span class="tag {{ 'pm' if r.role == 'admin' else 'ar' }}">{{ r.role }}</span></td><td>{{ r.prodi or '-' }}</td>
+<td class="act-col"><button type="button" class="ico edit" title="Ubah pengguna" aria-label="Ubah {{ r.username }}" data-id="{{ r.id }}" data-user="{{ r.username }}" data-nama="{{ r.nama or '' }}" data-email="{{ r.email or '' }}" data-prodi="{{ r.prodi or '' }}" data-role="{{ r.role }}" data-self="{{ 1 if r.id == session.uid else 0 }}">{{ ic('edit', 16) }}</button>
+{% if r.id != session.uid %}<form method="post" action="/users/{{ r.id }}/hapus" onsubmit="return confirm('Hapus pengguna {{ r.username }}?')"><button class="ico" title="Hapus pengguna" aria-label="Hapus {{ r.username }}">{{ ic('trash', 16) }}</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="empty-row">Tidak ada pengguna yang cocok.</td></tr>{% endfor %}</table></div>{{ pager(pg) }}</div>
+
+<dialog id="dlg-add"><form method="post"><h3 style="margin-top:0">Tambah pengguna</h3>
+<div class="meta-grid one">
+<label>Nama lengkap<input name="nama" required minlength="3" autocomplete="off"></label>
+<label><span>Email <small class="mute">(dipakai untuk login)</small></span><input name="email" type="email" required autocomplete="off"></label>
+<label>Role<select name="role" id="a-role">{% for r in roles %}<option {{ 'selected' if r == 'kaprodi' }}>{{ r }}</option>{% endfor %}</select></label>
+<label id="a-prodi">Program studi<select name="prodi">{% for p in prodis %}<option>{{ p }}</option>{% endfor %}</select></label>
+<label>Password<input name="password" required minlength="6" autocomplete="new-password" placeholder="Minimal 6 karakter"></label></div>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>
+
+<dialog id="dlg-edit"><form method="post"><h3 style="margin-top:0">Ubah pengguna <span class="mute" id="e-user" style="font-weight:400"></span></h3>
+<div class="meta-grid one">
+<label>Nama lengkap<input name="nama"></label>
+<label>Email<input name="email" type="email" required></label>
+<label id="e-prodi">Program studi<select name="prodi">{% for p in prodis %}<option>{{ p }}</option>{% endfor %}</select></label>
+<label><span>Password baru <small class="mute">(kosongkan jika tidak diganti)</small></span><input name="password" minlength="6" autocomplete="new-password" placeholder="Reset password"></label></div>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>
+<script>
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.open);d.querySelector('form').reset();d.showModal()});
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d)d.close()});d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())});
+document.querySelectorAll('button.edit').forEach(b=>b.onclick=()=>{const d=document.getElementById('dlg-edit'),f=d.querySelector('form'),x=b.dataset;
+ f.reset();f.action='/users/'+x.id;f.nama.value=x.nama;f.email.value=x.email;f.prodi.value=x.prodi;
+ document.getElementById('e-prodi').hidden=!x.prodi;f.prodi.disabled=!x.prodi;document.getElementById('e-user').textContent='('+x.user+')';d.showModal()});
+const ar=document.getElementById('a-role'),ap=document.getElementById('a-prodi'),sync=()=>{ap.hidden=ar.value!=='kaprodi';ap.querySelector('select').disabled=ap.hidden};ar.onchange=sync;
+document.querySelectorAll('[data-open=dlg-add]').forEach(b=>b.addEventListener('click',sync));sync();
+</script>
+{% endblock %}

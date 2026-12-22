@@ -1,0 +1,17 @@
+{% macro ic(n, s=18) %}<svg viewBox="0 0 24 24" width="{{ s }}" height="{{ s }}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icons[n]|safe }}</svg>{% endmacro %}
+{% macro badge(p) %}{% if p is none %}<span class="b mute">-</span>{% else %}<span class="b {{ level(p) }}">{{ '%.2f'|format(p) }}%</span>{% endif %}{% endmacro %}
+{% macro stat(icon, num, label, tone='') %}<div class="stat {{ tone }}"><span class="si">{{ ic(icon, 22) }}</span><div><b>{{ num }}</b><small>{{ label }}</small></div></div>{% endmacro %}
+
+{% macro pager(pg) %}{% if pg.total > 0 %}
+{% set a = request.args.to_dict() %}
+{% macro lk(n, label, cls='') %}{% set _ = a.update(page=n) %}<a class="pg {{ cls }}" href="{{ request.path }}?{{ a|urlencode }}"{% if cls == 'on' %} aria-current="page"{% endif %}>{{ label|safe }}</a>{% endmacro %}
+<nav class="pager" aria-label="Halaman"><span class="mute">Menampilkan {{ pg.start }}&ndash;{{ pg.end }} dari {{ pg.total }}</span>
+{% if pg.pages > 1 %}<span class="pgs">
+{% if pg.page > 1 %}{{ lk(pg.page - 1, '&lsaquo;', 'nav') }}{% else %}<span class="pg nav off">&lsaquo;</span>{% endif %}
+{% set last = [0] %}
+{% for n in range(1, pg.pages + 1) if n == 1 or n == pg.pages or (n - pg.page)|abs <= 1 %}
+{% if n - last[0] > 1 %}<span class="pg gap">&hellip;</span>{% endif %}{{ lk(n, n, 'on' if n == pg.page else '') }}{% set _ = last.__setitem__(0, n) %}
+{% endfor %}
+{% if pg.page < pg.pages %}{{ lk(pg.page + 1, '&rsaquo;', 'nav') }}{% else %}<span class="pg nav off">&rsaquo;</span>{% endif %}
+</span>{% endif %}</nav>
+{% endif %}{% endmacro %}

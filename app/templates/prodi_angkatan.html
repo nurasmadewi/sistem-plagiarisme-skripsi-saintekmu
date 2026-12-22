@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "_m.html" import ic, badge, pager with context %}
+{% block title %}Mahasiswa angkatan {{ angk }}{% endblock %}
+{% block body %}
+<div class="card">
+<div class="card-head"><div><p style="margin:0 0 6px"><a class="lnk" href="/prodi">&larr; Semua angkatan</a></p><h3 style="margin:0">{{ session.prodi }}, angkatan {{ '(belum diisi)' if angk == '-' else angk }}</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">{{ n.sudah }} dari {{ n.semua }} mahasiswa sudah memeriksa dokumennya. Yang tampil adalah pemeriksaan terakhir tiap mahasiswa.</p></div></div>
+<form class="row filter" method="get"><input name="q" value="{{ q }}" placeholder="Cari NIM / nama" style="min-width:240px">
+<select name="f" onchange="this.form.submit()" aria-label="Status"><option value="">Semua</option>
+<option value="sudah" {{ 'selected' if f == 'sudah' }}>Sudah memeriksa</option><option value="belum" {{ 'selected' if f == 'belum' }}>Belum memeriksa</option><option value="perhatian" {{ 'selected' if f == 'perhatian' }}>Perlu perhatian</option></select>
+<button class="sec">Cari</button>{% if q or f %}<a href="/prodi/{{ angk }}">Reset</a>{% endif %}</form>
+<div class="tbl"><table class="kd"><tr><th>NIM</th><th>Nama</th><th>Status</th><th>Kemiripan</th><th>Diperiksa</th><th></th></tr>
+{% for m in ms %}<tr><td>{{ m.nim }}</td><td>{{ m.nama or '-' }}</td>
+{% if m.d %}{% set lv = level(m.d.maxp) %}<td><span class="tag {{ {'': 'g', 'sedang': 'o', 'tinggi': 'r'}[lv] if m.d.maxp is not none else 'ar' }}">{% if m.d.maxp is none %}Tanpa pembanding{% else %}{{ {'': 'Diterima', 'sedang': 'Perlu revisi', 'tinggi': 'Plagiarisme'}[lv] }}{% endif %}</span></td>
+<td>{{ badge(m.d.maxp) }}</td><td>{{ m.d.created[8:10] }}-{{ m.d.created[5:7] }}-{{ m.d.created[:4] }}<small class="mute">{{ m.n }} dokumen</small></td>
+<td class="act-col"><a href="/doc/{{ m.d.id }}">Detail</a></td>
+{% else %}<td><span class="tag o">Belum memeriksa</span></td><td class="mute">-</td><td class="mute">-</td><td></td>{% endif %}</tr>
+{% else %}<tr><td colspan="6" class="empty-row">{% if q or f %}Tidak ada mahasiswa yang cocok.{% else %}Belum ada mahasiswa terdaftar di prodi ini.{% endif %}</td></tr>{% endfor %}</table></div>{{ pager(pg) }}</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+Flask
+PySastrawi
+pdfplumber
+python-docx
+pytest
+openpyxl
+pymupdf

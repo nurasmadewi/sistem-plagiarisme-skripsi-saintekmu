@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% from "_m.html" import badge, ic, pager with context %}
+{% block title %}{{ {'mahasiswa': 'Dokumen Saya', 'admin': 'Kelola Dokumen'}.get(session.role, 'Dokumen') }}{% endblock %}
+{% block body %}
+<div class="card">
+{% if session.role == 'mahasiswa' %}<div class="card-head"><div><h3 style="margin:0">Dokumen saya</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">{{ pg.total }} dokumen. Setiap dokumen dibandingkan dengan arsip skripsi dan dokumen mahasiswa lain.</p></div>
+<button type="button" class="add" id="open-up">{{ ic('plus', 16) }} Periksa Dokumen</button></div>{% endif %}
+{% if session.role == 'admin' %}<div class="card-head"><div><h3 style="margin:0">Daftar dokumen</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px">{{ pg.total }} dokumen. Arsip skripsi menjadi pembanding saat mahasiswa memeriksa.</p></div>
+<button type="button" class="add" id="open-add">{{ ic('plus', 16) }} Tambah Dokumen</button></div>{% endif %}
+<form class="row filter" method="get" method="get"><input name="q" value="{{ q }}" placeholder="Cari judul{% if session.role != 'mahasiswa' %} / penulis / NIM{% endif %}" style="min-width:240px">
+<select name="f"><option value="">Semua</option>
+{% if session.role == 'admin' %}<option value="arsip" {{ 'selected' if f == 'arsip' }}>Arsip skripsi</option><option value="periksa" {{ 'selected' if f == 'periksa' }}>Hasil pemeriksaan</option>{% endif %}
+<option value="perhatian" {{ 'selected' if f == 'perhatian' }}>Perlu perhatian</option></select>
+{% if session.role != 'mahasiswa' %}<select name="prodi" aria-label="Program studi"><option value="">Semua program studi</option>{% for p in prodis %}<option {{ 'selected' if p == prodi }}>{{ p }}</option>{% endfor %}</select>{% endif %}
+<button class="sec">Terapkan</button>{% if q or f or prodi %}<a href="/dokumen">Reset</a>{% endif %}
+</form>
+{% if session.role == 'admin' %}
+<div class="tbl"><table class="kd"><tr><th>Judul</th><th>Program studi</th><th>Penulis</th><th>NIM</th><th>Tahun</th><th>Jenis</th><th></th></tr>
+{% for r in rows %}<tr><td class="jd"><a href="/doc/{{ r.id }}">{{ r.title }}</a><small class="mute">{{ r.created[:10] }}{% if r.jenis != 'arsip' %} &middot; kemiripan {{ '%.1f'|format(r.maxp or 0) }}%{% endif %}</small></td>
+<td>{{ r.prodi or '-' }}</td>
+<td>{% if r.jenis == 'arsip' %}{{ r.penulis or '-' }}{% else %}{{ r.pnama or r.username }}{% endif %}</td>
+<td>{{ (r.nim if r.jenis == 'arsip' else r.username) or '-' }}</td>
+<td>{{ r.tahun or '-' }}</td>
+<td><span class="tag {{ 'ar' if r.jenis == 'arsip' else 'pm' }}">{{ 'Arsip' if r.jenis == 'arsip' else 'Pemeriksaan' }}</span></td>
+<td class="act-col"><form method="post" action="/doc/{{ r.id }}/hapus" onsubmit="return confirm('Hapus dokumen ini?')"><button class="ico" title="Hapus dokumen" aria-label="Hapus {{ r.title }}">{{ ic('trash', 16) }}</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="empty-row">Belum ada dokumen. Klik <b>Tambah Dokumen</b> untuk memulai.</td></tr>{% endfor %}</table></div>
+{% elif session.role == 'mahasiswa' %}
+<div class="tbl"><table class="kd"><tr><th>Judul</th><th>Tanggal</th><th>Kemiripan</th><th>Status</th></tr>
+{% for r in rows %}<tr><td class="jd"><a href="/doc/{{ r.id }}">{{ r.title }}</a><small class="mute">Diproses {{ '%.2f'|format(r.secs or 0) }} detik</small></td>
+<td>{{ r.created[8:10] }}-{{ r.created[5:7] }}-{{ r.created[:4] }}<small class="mute">{{ r.created[11:16] }}</small></td><td>{{ badge(r.maxp) }}</td>
+<td>{% if r.maxp is none %}<span class="mute">Tanpa pembanding</span>{% else %}{% set lv = level(r.maxp) %}<span class="tag {{ {'': 'g', 'sedang': 'o', 'tinggi': 'r'}[lv] }}">{{ {'': 'Diterima', 'sedang': 'Perlu revisi', 'tinggi': 'Plagiarisme'}[lv] }}</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="empty-row">{% if q or f %}Tidak ada dokumen yang cocok.{% else %}Belum ada dokumen. Klik <b>Periksa Dokumen</b> untuk memulai.{% endif %}</td></tr>{% endfor %}</table></div>
+{% endif %}{{ pager(pg) }}</div>
+{% if session.role == 'mahasiswa' %}
+<dialog id="dlg-up"><form method="post" action="/upload" enctype="multipart/form-data" id="fu">
+<h3 style="margin-top:0">Periksa dokumen</h3>
+<label class="drop" id="drop"><input type="file" name="file" id="fl" accept=".docx,.pdf" required>
+<span class="drop-ic">{{ ic('file', 26) }}</span><b id="drop-t">Pilih file atau seret ke sini</b><small>.docx atau .pdf berisi teks. PDF hasil scan tidak bisa diperiksa.</small></label>
+<p class="st" id="st" aria-live="polite"></p>
+<div id="bg" hidden><div class="bg-head"><b>Bagian yang tidak ikut diperiksa</b><button type="button" class="lnkbtn" id="bg-all">Centang semua</button></div>
+<p class="mute" style="margin:0 0 8px;font-size:12px">Centang sampul, lembar persetujuan, daftar isi, atau bagian lain yang bukan isi tugas akhir.</p>
+<div class="ck-list" id="bg-list"></div></div>
+<div class="dlg-act"><button type="button" class="sec" id="cancel-up">Batal</button><button id="save-up" disabled>Periksa</button></div></form></dialog>
+<script>
+(()=>{const dlg=document.getElementById('dlg-up'),fl=document.getElementById('fl'),dt=document.getElementById('drop-t'),save=document.getElementById('save-up'),
+ st=document.getElementById('st'),drop=document.getElementById('drop'),bg=document.getElementById('bg'),bl=document.getElementById('bg-list'),ok=/\.(docx|pdf)$/i;
+ const reset=()=>{dlg.querySelector('form').reset();dt.textContent='Pilih file atau seret ke sini';st.textContent='';st.className='st';save.disabled=true;save.textContent='Periksa';bg.hidden=true;bl.innerHTML=''};
+ document.getElementById('open-up').onclick=()=>{reset();dlg.showModal()};
+ if(location.search.includes('up=1'))document.getElementById('open-up').click();
+ document.getElementById('cancel-up').onclick=()=>dlg.close();
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+ ['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+ ['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+ drop.addEventListener('drop',e=>{fl.files=e.dataTransfer.files;fl.dispatchEvent(new Event('change'))});
+ const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ document.getElementById('bg-all').onclick=()=>{const b=[...bl.querySelectorAll('input')],on=b.some(i=>!i.checked);b.forEach(i=>i.checked=on)};
+ fl.onchange=async()=>{const f=fl.files[0];st.className='st';bg.hidden=true;bl.innerHTML='';
+  if(!f){dt.textContent='Pilih file atau seret ke sini';st.textContent='';save.disabled=true;return}
+  dt.textContent=f.name;
+  if(!ok.test(f.name)){st.textContent='Format harus .docx atau .pdf.';st.className='st err';save.disabled=true;return}
+  save.disabled=true;st.textContent='Membaca dokumen...';const d=new FormData();d.append('file',f);
+  try{const r=await fetch('/upload/bagian',{method:'POST',body:d}),j=await r.json();
+   if(!r.ok){st.textContent='Gagal membaca file: '+j.error;st.className='st err';return}
+   st.textContent=j.bagian.length?'':'Tidak ada bagian terpisah yang dikenali. Seluruh dokumen akan diperiksa.';
+   bl.innerHTML=j.bagian.map(b=>`<label class="ck"><input type="checkbox" name="skip" value="${b.id}"><span>${esc(b.label)}</span><small>${b.p1?'hal. '+b.p1+(b.p2!==b.p1?'\u2013'+b.p2:'')+', ':''}${b.kata} kata</small></label>`).join('');
+   bg.hidden=!j.bagian.length;save.disabled=false}
+  catch(e){st.textContent='Gagal membaca file.';st.className='st err'}};
+ dlg.querySelector('form').onsubmit=()=>{save.disabled=true;save.textContent='Memeriksa...';st.textContent='Dokumen sedang dibandingkan, mohon tunggu.'};
+})();
+</script>
+{% endif %}
+{% if session.role == 'admin' %}
+<dialog id="dlg-add"><form method="post" action="/arsip" enctype="multipart/form-data" id="fa">
+<h3 style="margin-top:0">Tambah dokumen</h3>
+<label class="drop" id="drop"><input type="file" name="files" id="fl" accept=".docx,.pdf" multiple required>
+<span class="drop-ic">{{ ic('file', 26) }}</span><b id="drop-t">Pilih file atau seret ke sini</b><small>.docx atau .pdf berisi teks. Bisa lebih dari satu file.</small></label>
+<p class="st" id="st" aria-live="polite"></p>
+<div class="meta-grid">
+<label class="w2">Judul<input name="judul" placeholder="Terisi otomatis dari sampul"></label>
+<label>Program studi<input name="prodi"></label>
+<label>Penulis<input name="penulis"></label>
+<label>NIM<input name="nim" inputmode="numeric"></label>
+<label>Tahun<input name="tahun" maxlength="4" inputmode="numeric"></label></div>
+<div class="dlg-act"><button type="button" class="sec" id="cancel-add">Batal</button><button id="save-add" disabled>Simpan</button></div></form></dialog>
+<script>
+(()=>{const dlg=document.getElementById('dlg-add'),fl=document.getElementById('fl'),st=document.getElementById('st'),dt=document.getElementById('drop-t'),
+ save=document.getElementById('save-add'),F=[...dlg.querySelectorAll('.meta-grid input')],drop=document.getElementById('drop');
+ const reset=()=>{dlg.querySelector('form').reset();F.forEach(i=>i.disabled=false);st.textContent='';st.className='st';dt.textContent='Pilih file atau seret ke sini';save.disabled=true;save.textContent='Simpan'};
+ document.getElementById('open-add').onclick=()=>{reset();dlg.showModal()};
+ document.getElementById('cancel-add').onclick=()=>dlg.close();
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+ ['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+ ['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+ drop.addEventListener('drop',e=>{fl.files=e.dataTransfer.files;fl.dispatchEvent(new Event('change'))});
+ fl.onchange=async()=>{const n=fl.files.length;F.forEach(i=>{i.value='';i.disabled=n>1});st.className='st';
+  save.disabled=!n;if(!n){dt.textContent='Pilih file atau seret ke sini';st.textContent='';return}
+  dt.textContent=n>1?n+' file dipilih':fl.files[0].name;
+  if(n>1){st.textContent='Data tiap file dibaca otomatis dari sampulnya saat disimpan.';return}
+  st.textContent='Membaca sampul...';const d=new FormData();d.append('file',fl.files[0]);
+  try{const r=await fetch('/arsip/baca',{method:'POST',body:d}),j=await r.json();
+   if(!r.ok){st.textContent='Gagal membaca file: '+j.error;st.className='st err';save.disabled=true;return}
+   F.forEach(i=>i.value=j[i.name]||'');st.textContent='Terisi otomatis dari sampul. Periksa dan koreksi bila perlu.';st.className='st ok'}
+  catch(e){st.textContent='Gagal membaca file.';st.className='st err'}};
+ dlg.querySelector('form').onsubmit=()=>{save.disabled=true;save.textContent='Menyimpan...'};
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Ubah Dokumen{% endblock %}
+{% block body %}
+<form class="card form-col" method="post" style="max-width:560px">
+<h3>Data dokumen</h3>
+<label>Judul<input name="title" value="{{ d.title }}" required></label>
+<label>Program studi<input name="prodi" value="{{ d.prodi or '' }}"></label>
+<label>Penulis<input name="penulis" value="{{ d.penulis or '' }}"></label>
+<label>NIM<input name="nim" value="{{ d.nim or '' }}"></label>
+<label>Tahun<input name="tahun" value="{{ d.tahun or '' }}" maxlength="4"></label>
+<div class="row"><button>Simpan</button><a class="btn sec" href="/dokumen">Batal</a></div>
+<p class="mute" style="margin:0;font-size:12px">Isi dokumen tidak berubah. Untuk mengganti isinya, hapus lalu tambahkan lagi.</p></form>
+{% endblock %}

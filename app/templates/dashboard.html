@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% from "_m.html" import ic, badge, stat with context %}
+{% block title %}Dashboard{% endblock %}
+{% block body %}
+{% set nama = session.nama or session.user %}
+{% if session.role == 'mahasiswa' %}
+{% macro tgl(x) %}{{ x[8:10] }}-{{ x[5:7] }}-{{ x[:4] }}{% endmacro %}
+<div class="dash-head"><div><h2>Halo, {{ nama }}</h2><p class="mute" style="margin:0">{{ tanggal }}</p></div><a class="btn" href="/dokumen">Periksa dokumen</a></div>
+<div class="stats">
+{{ stat('file', st.total, 'Dokumen saya') }}
+{{ stat('alert' if st.maxp and st.maxp > cfg.ok else 'check', ('%.2f%%'|format(st.maxp)) if st.maxp is not none else '-', 'Kemiripan tertinggi', 'warn' if st.maxp and st.maxp > cfg.ok else '') }}
+{{ stat('check', st.ok, 'Dokumen diterima') }}
+</div>
+<div class="grid2">
+  <div class="card"><h3>Hasil pemeriksaan terakhir</h3>
+  {% if recent %}{% set r = recent[0] %}{% set p = r.maxp %}
+    <p style="margin:0 0 2px;font-weight:500">{{ r.title }}</p><p class="mute" style="margin:0 0 14px;font-size:12px">{{ tgl(r.created) }}</p>
+    <div class="big-p"><b class="{{ level(p) }}">{{ ('%.2f%%'|format(p)) if p is not none else '-' }}</b><span>{{ category(p) if p is not none else 'Belum ada dokumen pembanding' }}</span></div>
+    {% if p is not none %}<div class="scale mk"><i class="g" style="flex:{{ cfg.ok }}"></i><i class="o" style="flex:{{ cfg.plag - cfg.ok }}"></i><i class="r" style="flex:{{ 100 - cfg.plag }}"></i><em style="left:{{ [p, 100]|min }}%"></em></div>{% endif %}
+    <a href="/doc/{{ r.id }}" class="lnk">Lihat detail hasil</a>
+  {% else %}<p class="mute" style="margin:0 0 14px">Anda belum memeriksa dokumen. Unggah tugas akhir untuk melihat kemiripannya dengan arsip.</p><a class="btn" href="/dokumen">Periksa dokumen</a>{% endif %}</div>
+  <div class="card"><h3>Cara membaca hasil</h3>
+    <ul class="legend">
+      <li><i style="background:#2e9e6b"></i>Diterima<span class="mute">0&ndash;{{ cfg.ok }}%</span></li>
+      <li><i style="background:#f9a01b"></i>Perlu revisi<span class="mute">{{ cfg.ok }}&ndash;{{ cfg.plag }}%</span></li>
+      <li><i style="background:#d64545"></i>Plagiarisme<span class="mute">di atas {{ cfg.plag }}%</span></li>
+    </ul>
+    <p class="mute" style="margin:14px 0 0;font-size:12px">Hasil adalah alat bantu. Keputusan akhir ada di kaprodi.</p></div>
+</div>
+<div class="card"><div class="card-head"><h3 style="margin:0">Riwayat pemeriksaan</h3>{% if st.total > 5 %}<a class="lnk" href="/dokumen">Lihat semua</a>{% endif %}</div>
+<div class="tbl"><table class="kd"><tr><th>Judul</th><th>Tanggal</th><th>Kemiripan</th></tr>
+{% for r in recent %}<tr><td><a href="/doc/{{ r.id }}">{{ r.title }}</a></td><td>{{ tgl(r.created) }}</td><td>{{ badge(r.maxp) }}</td></tr>
+{% else %}<tr><td colspan="3" class="mute">Belum ada dokumen.</td></tr>{% endfor %}</table></div></div>
+{% elif session.role == 'admin' %}
+<div class="dash-head"><div><h2>Selamat datang, {{ nama }}</h2><p class="mute" style="margin:0">{{ tanggal }}</p></div>
+</div>
+<div class="stats">
+{{ stat('file', st.arsip, 'Skripsi di arsip pembanding') }}
+{{ stat('alert', st.perhatian, 'Perlu perhatian (kemiripan > ' ~ cfg.ok ~ '%)', 'warn') }}
+{{ stat('check', ('%.1f%%'|format(st.avgp)) if st.avgp is not none else '-', 'Rata-rata kemiripan tertinggi') }}
+{{ stat('id', st.mhs, 'Mahasiswa terdaftar') }}
+</div>
+<div class="grid2">
+  <div class="card"><h3>Sebaran kemiripan</h3>
+    {% set t = st.total %}{% set d = st.dist %}
+    {% set pa = 100 * d.ok / t if t else 0 %}{% set pb = pa + (100 * d.sedang / t if t else 0) %}
+    <div class="donut-wrap">
+      <div class="donut" style="background:{{ ('conic-gradient(#2e9e6b 0 %.2f%%, #f9a01b 0 %.2f%%, #d64545 0)'|format(pa, pb)) if t else '#efeafb' }}"><div><b>{{ t }}</b><small>dokumen</small></div></div>
+      <ul class="legend">
+        <li><i style="background:#2e9e6b"></i>Diterima (&le; {{ cfg.ok }}%)<b>{{ d.ok }}</b></li>
+        <li><i style="background:#f9a01b"></i>Perlu revisi ({{ cfg.ok }}&ndash;{{ cfg.plag }}%)<b>{{ d.sedang }}</b></li>
+        <li><i style="background:#d64545"></i>Plagiarisme (&gt; {{ cfg.plag }}%)<b>{{ d.tinggi }}</b></li>
+      </ul></div>
+    <p class="mute" style="margin:14px 0 0;font-size:12px">Dokumen tanpa pembanding dihitung diterima. Rata-rata proses {{ '%.2f'|format(st.avg) }} detik per dokumen.</p></div>
+  <div class="card"><h3>Pemeriksaan mahasiswa, 7 hari terakhir</h3>
+    <div class="cols">{% for hari, n in week %}<div class="col"><b>{{ n }}</b><div class="barv"><i style="height:{{ 100 * n / wmax }}%"></i></div><small>{{ hari }}</small></div>{% endfor %}</div></div>
+</div>
+{% else %}
+<div class="dash-head"><div><h2>Selamat datang, {{ nama }}</h2><p class="mute" style="margin:0">Kaprodi {{ session.prodi }} &middot; {{ tanggal }}</p></div><a class="btn" href="/prodi">Lihat mahasiswa</a></div>
+<div class="stats">
+{{ stat('id', st.total, 'Mahasiswa prodi') }}
+{{ stat('check', st.sudah, 'Sudah memeriksa dokumen') }}
+{{ stat('alert' if st.belum else 'check', st.belum, 'Belum memeriksa dokumen', 'warn' if st.belum else '') }}
+{{ stat('alert', st.perhatian, 'Perlu perhatian (kemiripan > ' ~ cfg.ok ~ '%)', 'warn') }}
+</div>
+<div class="card" style="max-width:640px"><h3>Sebaran kemiripan</h3>
+    {% set t = st.sudah %}{% set d = st.dist %}
+    {% set pa = 100 * d.ok / t if t else 0 %}{% set pb = pa + (100 * d.sedang / t if t else 0) %}
+    <div class="donut-wrap">
+      <div class="donut" style="background:{{ ('conic-gradient(#2e9e6b 0 %.2f%%, #f9a01b 0 %.2f%%, #d64545 0)'|format(pa, pb)) if t else '#efeafb' }}"><div><b>{{ t }}</b><small>mahasiswa</small></div></div>
+      <ul class="legend">
+        <li><i style="background:#2e9e6b"></i>Diterima (&le; {{ cfg.ok }}%)<b>{{ d.ok }}</b></li>
+        <li><i style="background:#f9a01b"></i>Perlu revisi ({{ cfg.ok }}&ndash;{{ cfg.plag }}%)<b>{{ d.sedang }}</b></li>
+        <li><i style="background:#d64545"></i>Plagiarisme (&gt; {{ cfg.plag }}%)<b>{{ d.tinggi }}</b></li>
+      </ul></div>
+    <p class="mute" style="margin:14px 0 0;font-size:12px">Dihitung dari pemeriksaan terakhir tiap mahasiswa. Batas dapat diubah di menu Pengaturan.</p></div>
+{% endif %}
+{% endblock %}

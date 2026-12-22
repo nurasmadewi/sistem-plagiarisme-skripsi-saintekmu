@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% from "_m.html" import badge, stat, ic with context %}
+{% block title %}Hasil Pemeriksaan{% endblock %}
+{% block body %}
+{% if d.jenis == 'arsip' %}
+<div class="card"><h2 style="margin-bottom:4px">{{ d.title }}</h2>
+<p class="mute" style="margin:0">Dokumen arsip (pembanding) · ditambahkan {{ d.created[:16] }}</p>
+<div class="kv"><span>Program studi</span><b>{{ d.prodi or '-' }}</b></div><div class="kv"><span>Penulis</span><b>{{ d.penulis or '-' }}</b></div><div class="kv"><span>NIM</span><b>{{ d.nim or '-' }}</b></div><div class="kv"><span>Tahun</span><b>{{ d.tahun or '-' }}</b></div>
+<div class="row" style="margin-top:12px"><a class="btn sec" href="{{ '/prodi' if session.role == 'kaprodi' else '/dokumen' }}">Kembali</a>
+{% if session.role == 'admin' %}<a class="btn" href="/doc/{{ d.id }}/edit">Ubah data</a><form method="post" action="/doc/{{ d.id }}/hapus" onsubmit="return confirm('Hapus dokumen ini dari arsip?')"><button class="danger">Hapus dokumen</button></form>{% endif %}</div></div>
+{% else %}
+{% set lv = level(maxp) %}{% set tg = {'': 'g', 'sedang': 'o', 'tinggi': 'r'} %}{% set nm = {'': 'Diterima', 'sedang': 'Perlu revisi', 'tinggi': 'Plagiarisme'} %}
+{% set mirip = rs|selectattr('percent', '>', 0)|list %}{% set nol = rs|rejectattr('percent', '>', 0)|list %}
+<div class="card res">
+  <div class="res-l">
+    <h2>{{ d.title }}</h2>
+    <dl class="res-meta">
+      <div><dt>Pemilik</dt><dd>{{ d.pnama or d.username }}{% if d.pnama %} <small class="mute">{{ d.username }}</small>{% endif %}</dd></div>
+      <div><dt>Diperiksa</dt><dd>{{ d.created[8:10] }}-{{ d.created[5:7] }}-{{ d.created[:4] }} <small class="mute">{{ d.created[11:16] }}</small></dd></div>
+      <div><dt>Waktu proses</dt><dd>{{ '%.2f'|format(d.secs or 0) }} detik</dd></div>
+    </dl>
+    <div class="row" style="margin-top:auto"><a class="btn sec" href="{{ '/prodi' if session.role == 'kaprodi' else '/dokumen' }}">Kembali</a>
+    {% if session.role == 'admin' %}<form method="post" action="/doc/{{ d.id }}/hapus" onsubmit="return confirm('Hapus dokumen ini dari database?')"><button class="danger">Hapus dokumen</button></form>{% endif %}</div>
+  </div>
+  <div class="res-r">
+    <small class="mute">Kemiripan tertinggi</small>
+    <div class="big-p"><b class="{{ lv }}">{{ ('%.2f%%'|format(maxp)) if maxp is not none else '-' }}</b>{% if maxp is not none %}<span class="tag {{ tg[lv] }}">{{ nm[lv] }}</span>{% endif %}</div>
+    <p class="res-cat">{{ category(maxp) if maxp is not none else 'Belum ada dokumen pembanding di database.' }}</p>
+    {% if maxp is not none %}<div class="scale mk"><i class="g" style="flex:{{ cfg.ok }}"></i><i class="o" style="flex:{{ cfg.plag - cfg.ok }}"></i><i class="r" style="flex:{{ 100 - cfg.plag }}"></i><em style="left:{{ [maxp, 100]|min }}%"></em></div>
+    <div class="scale-lg"><span>0%</span><span>{{ cfg.ok }}%</span><span>{{ cfg.plag }}%</span><span>100%</span></div>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+{{ stat('list', ('%.2f%%'|format(gab)) if gab is not none else '-', 'Kemiripan gabungan') }}
+{{ stat('file', rs|length, 'Dokumen pembanding') }}
+{{ stat('alert' if mirip else 'check', mirip|length, 'Dokumen yang mirip', 'warn' if mirip else '') }}
+{{ stat('id', skip|length, 'Bagian dikecualikan') }}
+</div>
+
+
+
+<div class="card"><div class="card-head"><div><h3 style="margin:0">Hasil pemeriksaan per bab</h3>
+<p class="mute" style="margin:4px 0 0;font-size:13px;max-width:620px">Bagian <mark class="hl">bertanda kuning</mark> memiliki potongan {{ cfg.k }} kata yang sama dengan dokumen sumber. Angka kecil di sampingnya adalah nomor sumber.</p></div>
+<a class="btn" href="/doc/{{ d.id }}/pdf">Unduh PDF</a></div>
+{% if sumber %}<ol class="src-l">{% for r in sumber %}<li><span class="no">{{ loop.index }}</span><span class="src-t">{{ r.title }}</span>{{ badge(r.percent) }}</li>{% endfor %}</ol>
+{% elif rs %}<p class="mute" style="margin:14px 0 0">Tidak ada kesamaan dengan dokumen mana pun.</p>
+{% else %}<p class="mute" style="margin:14px 0 0">Belum ada dokumen pembanding di database.</p>{% endif %}
+{% if babs is none %}<div class="warn-bar" style="margin-top:16px"><b>Dokumen ini diperiksa sebelum teks asli ikut disimpan.</b> Karena itu teks per bab dengan stabilo kuning tidak bisa ditampilkan, dan PDF-nya hanya berisi ringkasan.
+{% if session.role == 'mahasiswa' %}Unggah ulang dokumennya untuk mendapatkan hasil lengkap.</div><div class="row" style="margin-top:12px"><a class="btn" href="/dokumen?up=1">Periksa ulang dokumen</a></div>{% else %}Mahasiswa perlu memeriksa ulang dokumennya untuk mendapatkan hasil lengkap.</div>{% endif %}
+{% else %}
+<div class="tabs" role="tablist">{% for b in babs %}<button type="button" role="tab" data-t="{{ loop.index0 }}" class="{{ 'on' if loop.first }}">{{ b.label }}<span class="b {{ level(b.persen) }}">{{ '%.1f'|format(b.persen) }}%</span></button>{% endfor %}</div>
+{% for b in babs %}<section class="bab-pane" id="pane-{{ loop.index0 }}"{{ ' hidden' if not loop.first }}>
+<h4>{{ b.label }}{% if b.judul %} <span class="mute">{{ b.judul }}</span>{% endif %}</h4>
+<div class="doc-txt">{% for p in b.para %}<p{{ ' class=jd' if b.jd[loop.index0] }}>{% for w, m in p %}{% if m %}<mark class="hl" title="Sumber {{ m }}: {{ sumber[m - 1].title }}">{{ w }}</mark><sup>{{ m }}</sup> {% else %}{{ w }} {% endif %}{% endfor %}</p>{% endfor %}</div></section>{% endfor %}
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll(".bab-pane").forEach(p=>p.hidden=p.id!=='pane-'+b.dataset.t)});
+</script>{% endif %}</div>
+
+{% if skip %}<div class="card"><h3>Bagian yang tidak diperiksa</h3>
+<p class="mute" style="margin:0 0 12px;font-size:13px">Bagian bukan isi ini dikecualikan dan tidak dihitung dalam kemiripan.</p>
+<div class="chips">{% for s in skip %}<span class="chip sk"><b>{{ s.label }}</b>{% if s.p1 %}<small>hal. {{ s.p1 }}{% if s.p2 != s.p1 %}&ndash;{{ s.p2 }}{% endif %}</small>{% endif %}<small>{{ s.kata }} kata</small></span>{% endfor %}</div></div>{% endif %}
+{% endif %}{% endblock %}

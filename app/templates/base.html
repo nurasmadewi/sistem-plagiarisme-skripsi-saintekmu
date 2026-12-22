@@ -1,0 +1,24 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deteksi Plagiarisme | SaintekMU</title><link rel="icon" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/fonts.css"><link rel="stylesheet" href="/static/style.css"></head><body>
+{% block shell %}{% from "_m.html" import ic with context %}
+<div class="shell">
+<input type="checkbox" id="mn" class="mn" hidden>
+<aside class="side">
+  <a class="brand" href="/dashboard"><img src="/static/logo.png" alt="Universitas Saintek Muhammadiyah"></a>
+  <nav>{% for ep, label, i in menu %}<a href="{{ url_for(ep) }}" class="{{ 'on' if active == ep }}">{{ ic(i) }}<span>{{ label }}</span></a>{% endfor %}</nav>
+  <div class="me"><span class="av">{{ (session.nama or session.user or '?')[:1]|upper }}</span>
+    <div><b>{{ session.nama or session.user }}</b><small>{{ session.role }}</small></div>
+    <a href="/logout" title="Keluar" aria-label="Keluar">{{ ic('logout') }}</a></div>
+</aside>
+<label for="mn" class="scrim"></label>
+<div class="content">
+  <header class="top"><label for="mn" class="burger" aria-label="Buka menu">{{ ic('list', 22) }}</label><h1>{% block title %}{% endblock %}</h1></header>
+  <div class="toasts" role="status" aria-live="polite">{% for c, m in get_flashed_messages(with_categories=true) %}<div class="toast {{ 'ok' if c == 'ok' else 'err' }}"><i></i><span>{{ m }}</span><button type="button" aria-label="Tutup notifikasi">&times;</button></div>{% endfor %}</div>
+  <script>document.querySelectorAll(".toast").forEach(t=>{let id;const go=()=>{id=setTimeout(bye,t.classList.contains("ok")?4000:7000)},bye=()=>{t.classList.add("out");setTimeout(()=>t.remove(),300)};
+  t.querySelector("button").onclick=bye;t.onmouseenter=()=>clearTimeout(id);t.onmouseleave=go;go()})</script>
+  <main>
+  {% block body %}{% endblock %}
+  <p class="copy">&copy; 2026 Universitas Saintek Muhammadiyah. Hak cipta dilindungi.</p></main>
+</div></div>{% endblock %}
+</body></html>

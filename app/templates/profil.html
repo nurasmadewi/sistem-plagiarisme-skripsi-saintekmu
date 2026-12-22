@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% from "_m.html" import ic with context %}
+{% block title %}Profil{% endblock %}
+{% block body %}
+{% if wajib %}<div class="warn-bar" style="max-width:860px;margin-bottom:16px"><b>Ganti password dulu sebelum memakai sistem.</b> Password Anda masih password bawaan. Isi password baru di jendela yang terbuka.</div>
+{% elif awal %}<div class="warn-bar" style="max-width:860px;margin-bottom:16px"><b>Password Anda masih password awal (tanggal lahir).</b> Klik Reset Password untuk menggantinya supaya akun lebih aman.</div>{% endif %}
+<div class="card pf">
+<div class="pf-head">
+<span class="av">{{ (u.nama or u.username)[:1]|upper }}</span>
+<div class="pf-name"><h2>{{ u.nama or u.username }}</h2><span class="tag {{ 'pm' if u.role == 'admin' else 'ar' }}">{{ 'Kaprodi' if u.role == 'kaprodi' else u.role }}</span></div>
+<div class="pf-act">{% if not mhs %}<button type="button" class="sec add" data-open="dlg-edit">{{ ic('edit', 15) }} Edit Profil</button>{% endif %}
+<button type="button" class="add" data-open="dlg-pw">Reset Password</button></div></div>
+<dl class="pf-d">
+<div><dt>{{ 'NIM' if mhs else 'Username' }}</dt><dd>{{ u.username }}</dd></div>
+<div><dt>Nama lengkap</dt><dd>{{ u.nama or '-' }}</dd></div>
+{% if not mhs %}<div><dt>Email</dt><dd>{{ u.email or '-' }}</dd></div>{% endif %}
+{% if mhs or u.role == 'kaprodi' %}<div><dt>Program studi</dt><dd>{{ u.prodi or '-' }}</dd></div>{% endif %}
+{% if mhs %}<div><dt>Angkatan</dt><dd>{{ u.angkatan or '-' }}</dd></div>
+<div><dt>Fakultas</dt><dd>{{ u.fakultas or '-' }}</dd></div>
+<div><dt>Tanggal lahir</dt><dd>{{ u.lahir[8:10] ~ '-' ~ u.lahir[5:7] ~ '-' ~ u.lahir[:4] if u.lahir else '-' }}</dd></div>{% endif %}
+</dl>
+{% if mhs %}<p class="mute" style="margin:18px 0 0;font-size:12px">Nama, NIM, program studi, dan tanggal lahir diatur oleh admin. Hubungi admin jika ada yang salah.</p>{% endif %}
+</div>
+
+{% if not mhs %}<dialog id="dlg-edit"><form method="post"><input type="hidden" name="aksi" value="data"><h3 style="margin-top:0">Edit profil</h3>
+<div class="meta-grid one">
+<label>Nama lengkap<input name="nama" value="{{ u.nama or '' }}"></label>
+<label><span>Email <small class="mute">(dipakai untuk login)</small></span><input name="email" type="email" required value="{{ u.email or '' }}"></label>
+</div>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>{% endif %}
+
+<dialog id="dlg-pw"><form method="post"><input type="hidden" name="aksi" value="password"><h3 style="margin-top:0">Reset password</h3>
+<div class="meta-grid one">
+<label>Password lama<input name="lama" type="password" required autocomplete="current-password"></label>
+<label><span>Password baru <small class="mute">(minimal 6 karakter)</small></span><input name="baru" type="password" required minlength="6" autocomplete="new-password"></label>
+<label>Ulangi password baru<input name="baru2" type="password" required autocomplete="new-password"></label></div>
+<div class="dlg-act"><button type="button" class="sec" data-close>Batal</button><button>Simpan</button></div></form></dialog>
+<script>
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.open);d.querySelector('form').reset();d.showModal()});
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d)d.close()});d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())});
+{% if wajib %}document.getElementById('dlg-pw').showModal();{% endif %}
+</script>
+{% endblock %}
