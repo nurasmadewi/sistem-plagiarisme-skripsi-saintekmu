@@ -10,7 +10,9 @@ import detector
 
 app = Flask(__name__)
 # ponytail: tanpa CSRF token, aplikasi internal/offline; tambah Flask-WTF jika dipublikasikan
-app.secret_key = os.environ.get("SECRET_KEY", "ganti-di-produksi")
+# tanpa SECRET_KEY, kunci acak dibuat tiap start (pengguna harus login ulang setelah restart)
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.permanent_session_lifetime = timedelta(days=14)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 DB = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "plagiasi.db"))

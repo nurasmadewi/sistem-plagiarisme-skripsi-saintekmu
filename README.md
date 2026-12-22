@@ -60,7 +60,7 @@ Sistem akan meminta password diganti saat login pertama.
 
 | Variabel lingkungan | Fungsi | Bawaan |
 |---|---|---|
-| `SECRET_KEY` | kunci sesi login, **ganti saat dipakai sungguhan** | nilai contoh |
+| `SECRET_KEY` | kunci sesi login; isi teks acak panjang agar login tidak hilang saat restart | acak tiap start |
 | `DB_PATH` | lokasi file database | `app/plagiasi.db` |
 | `WAJIB_GANTI_PW` | `0` untuk mematikan kewajiban ganti password awal (hanya untuk uji) | aktif |
 
