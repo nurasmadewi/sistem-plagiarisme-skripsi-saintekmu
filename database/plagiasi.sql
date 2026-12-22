@@ -72,16 +72,6 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 -- ---------------------------------------------------------------------
--- 5. logs : catatan aktivitas (login, tambah/hapus data, dst.)
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS logs (
-    id    INTEGER PRIMARY KEY,
-    at    TEXT DEFAULT CURRENT_TIMESTAMP,
-    who   TEXT,
-    what  TEXT
-);
-
--- ---------------------------------------------------------------------
 -- Data awal
 -- ---------------------------------------------------------------------
 -- Batas bawaan: Diterima 0-20%, Perlu revisi 20-50%, Plagiarisme di atas 50%; potongan 3 kata

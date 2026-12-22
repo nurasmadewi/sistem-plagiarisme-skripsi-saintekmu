@@ -54,7 +54,7 @@ Sistem akan meminta password diganti saat login pertama.
   sqlite3 app/plagiasi.db < database/plagiasi.sql
   ```
 - Untuk melihat isinya, buka `app/plagiasi.db` dengan [DB Browser for SQLite](https://sqlitebrowser.org/dl/).
-- Tabel: `users`, `docs`, `results`, `settings`, `logs`.
+- Tabel: `users`, `docs`, `results`, `settings`.
 
 ## Konfigurasi (opsional)
 

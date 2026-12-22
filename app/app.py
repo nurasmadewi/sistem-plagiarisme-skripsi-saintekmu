@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY, owner INTEGER, title TEX
   jenis TEXT DEFAULT 'periksa', penulis TEXT, tahun TEXT, prodi TEXT, nim TEXT);
 CREATE TABLE IF NOT EXISTS results(doc INTEGER, other INTEGER, percent REAL, matched TEXT);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
-CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, who TEXT, what TEXT);
 """
 
 
@@ -61,10 +60,6 @@ def init_db():
     con.execute("UPDATE users SET role='admin' WHERE role='dosen'")  # role dosen dihapus: tersisa admin (kaprodi) dan mahasiswa
     con.execute("UPDATE users SET email='admin@saintekmu.ac.id' WHERE username='admin' AND role='admin' AND (email IS NULL OR email='')")  # admin login dengan email
     con.commit(); con.close()
-
-
-def log(what):
-    db().execute("INSERT INTO logs(who,what) VALUES(?,?)", (session.get("user", "-"), what))
 
 
 WAJIB_GANTI_PW = os.environ.get("WAJIB_GANTI_PW", "1") != "0"  # tes otomatis mematikannya
@@ -167,7 +162,7 @@ def login():
                                    or u["role"] == "mahasiswa" and u["lahir"] and check_password_hash(u["pw"], pw_lahir(u["lahir"]))):
                 session["wajib"] = True  # masih password bawaan: harus diganti dulu
             session.permanent = bool(request.form.get("remember"))  # tanpa centang: berakhir saat browser ditutup
-            log("login"); db().commit()
+            db().commit()
             return redirect(url_for("dashboard"))
         flash("NIM/email atau password salah")
     elif "uid" in session:
@@ -322,7 +317,7 @@ def upload():
     cur = con.execute("INSERT INTO docs(owner,title,norm,secs,skip,teks) VALUES(?,?,?,?,?,?)",
                       (session["uid"], judul, " ".join(words), secs, json.dumps(skip), isi))
     con.executemany("INSERT INTO results VALUES(?,?,?,?)", [(cur.lastrowid, *r) for r in res])
-    log(f"unggah {judul}"); con.commit()
+    con.commit()
     return redirect(url_for("doc", id=cur.lastrowid))
 
 
@@ -375,7 +370,7 @@ def arsip():
         db().execute("INSERT INTO docs(owner,title,norm,secs,jenis,penulis,tahun,prodi,nim,skip) VALUES(?,?,?,0,'arsip',?,?,?,?,?)",
                      (session["uid"], v["judul"] or f.filename, norm, v["penulis"], v["tahun"], v["prodi"], v["nim"], json.dumps(skip)))
         ok += 1
-    log(f"tambah {ok} dokumen arsip"); db().commit()
+    db().commit()
     if ok: flash(f"{ok} dokumen ditambahkan ke arsip" + (f", {dup} dilewati karena isinya sudah ada" if dup else ""), "ok")
     elif dup: flash(f"{dup} dokumen dilewati karena isinya sudah ada di arsip")
     if gagal: flash("Gagal dibaca: " + "; ".join(gagal))
@@ -394,7 +389,7 @@ def doc_edit(id):
         else:
             db().execute("UPDATE docs SET title=?,prodi=?,penulis=?,nim=?,tahun=? WHERE id=?",
                          (judul, *(request.form[k].strip() or None for k in ("prodi", "penulis", "nim", "tahun")), id))
-            log(f"ubah dokumen {id}"); db().commit(); flash("Data dokumen disimpan", "ok")
+            db().commit(); flash("Data dokumen disimpan", "ok")
             return redirect(url_for("index"))
     return render_template("doc_edit.html", d=d)
 
@@ -512,7 +507,7 @@ sup{font-size:7pt;color:#9a6b00}.cat{margin-top:12pt;font-size:9pt;color:#555}p{
     for i, pg in enumerate(pdf, 1):
         pg.insert_text((54, 818), f"Hasil pemeriksaan: {ft}", fontsize=8, color=(.45, .45, .45))
         pg.insert_text((470, 818), f"Halaman {i} dari {len(pdf)}", fontsize=8, color=(.45, .45, .45))
-    log(f"unduh pdf {id}"); db().commit()
+    db().commit()
     nama = re.sub(r"[^\w.-]+", "_", d["title"].rsplit(".", 1)[0])[:60] or "dokumen"
     return Response(pdf.tobytes(), mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="Hasil-Pemeriksaan-{nama}.pdf"'})
 
@@ -522,7 +517,7 @@ sup{font-size:7pt;color:#9a6b00}.cat{margin-top:12pt;font-size:9pt;color:#555}p{
 def hapus_doc(id):
     db().execute("DELETE FROM results WHERE doc=? OR other=?", (id, id))
     db().execute("DELETE FROM docs WHERE id=?", (id,))
-    log(f"hapus dokumen {id}"); db().commit()
+    db().commit()
     flash("Dokumen dihapus dari database dan korpus pembanding", "ok")
     return redirect(url_for("index"))
 
@@ -569,7 +564,7 @@ def users():
             u = buat_username(nama)
             db().execute("INSERT INTO users(username,pw,role,nama,email,prodi,fakultas) VALUES(?,?,?,?,?,?,?)",
                          (u, generate_password_hash(f["password"]), role, nama, email, pr if role == "kaprodi" else None, FAKULTAS if role == "kaprodi" else None))
-            log(f"tambah {role} {u}"); db().commit()
+            db().commit()
             flash(f"Akun {nama} dibuat. Login dengan email: {email}", "ok")
         return redirect(url_for("users"))
     q, role = request.args.get("q", "").strip(), request.args.get("role", "")
@@ -603,7 +598,7 @@ def users_edit(id):
             db().execute("UPDATE users SET nama=?,email=?,prodi=COALESCE(?,prodi) WHERE id=?", (nama, email, pr if u["role"] == "kaprodi" else None, id))
             if pw:
                 db().execute("UPDATE users SET pw=? WHERE id=?", (generate_password_hash(pw), id))
-            log(f"ubah user {u['username']}" + (" + reset password" if pw else "")); db().commit()
+            db().commit()
             flash("Perubahan disimpan", "ok")
     return redirect(url_for("users"))
 
@@ -618,7 +613,7 @@ def users_hapus(id, kembali="users"):
     elif u["n"]:
         flash(f"{u['username']} punya {u['n']} dokumen. Hapus dokumennya dulu.")
     else:
-        db().execute("DELETE FROM users WHERE id=?", (id,)); log(f"hapus user {u['username']}"); db().commit()
+        db().execute("DELETE FROM users WHERE id=?", (id,)); db().commit()
         flash(f"Pengguna {u['username']} dihapus", "ok")
     return redirect(url_for(kembali))
 
@@ -722,7 +717,7 @@ def mahasiswa():
         if aksi == "tambah":
             err = tambah_mhs(f["nim"].strip(), f["nama"].strip(), f["lahir"], f["prodi"], angkatan=f.get("angkatan", ""))
             if err: flash(err)
-            else: log(f"daftarkan mahasiswa {f['nim'].strip()}"); flash("Mahasiswa didaftarkan. Password awal: tanggal lahir (DDMMYYYY)", "ok")
+            else: flash("Mahasiswa didaftarkan. Password awal: tanggal lahir (DDMMYYYY)", "ok")
         elif aksi == "impor":  # file Excel: kolom NIM, Nama, Tanggal Lahir, Program Studi, Fakultas
             fl = request.files.get("file")
             try:
@@ -734,7 +729,6 @@ def mahasiswa():
                 err = tambah_mhs(*p)
                 if err: gagal.append(f"baris {i}: {err}")
                 else: ok += 1
-            log(f"impor {ok} mahasiswa dari {fl.filename}")
             flash(f"{ok} mahasiswa didaftarkan" + (f". {len(gagal)} dilewati: " + "; ".join(gagal[:5]) + ("..." if len(gagal) > 5 else "") if gagal else ""), "ok" if ok else "")
         elif aksi == "ubah":
             u = db().execute("SELECT id,username FROM users WHERE id=? AND role='mahasiswa'", (f["id"],)).fetchone()
@@ -747,7 +741,7 @@ def mahasiswa():
                              (f["nama"].strip(), lahir, prodi, FAKULTAS, angk, u["id"]))
                 if f.get("reset"):
                     db().execute("UPDATE users SET pw=? WHERE id=?", (generate_password_hash(pw_lahir(lahir)), u["id"]))
-                log(f"ubah mahasiswa {u['username']}" + (" + reset password" if f.get("reset") else "")); flash("Data mahasiswa disimpan", "ok")
+                flash("Data mahasiswa disimpan", "ok")
         elif aksi == "hapus":
             return users_hapus(int(f["id"]), kembali="mahasiswa")
         db().commit()
@@ -771,7 +765,7 @@ def pengaturan():
                 db().execute("DELETE FROM settings WHERE k IN (?,?)", ("ok" + sfx, "plag" + sfx))
             else:
                 db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", list(DEF.items()))
-            log("pengaturan dikembalikan ke bawaan"); db().commit()
+            db().commit()
             flash("Pengaturan dikembalikan ke bawaan", "ok")
             return redirect(url_for("pengaturan"))
         try:
@@ -782,7 +776,7 @@ def pengaturan():
             flash("Batas Diterima harus lebih kecil dari batas Perlu revisi (angka 1-99), panjang potongan 2-10 kata")
         else:
             db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", [("ok" + sfx, ok), ("plag" + sfx, plag)] + ([("k", k)] if k else []))
-            log(f"ubah pengaturan{' ' + prodi if prodi else ''} ok={ok} plag={plag}" + (f" k={k}" if k else "")); db().commit()
+            db().commit()
             flash("Pengaturan disimpan", "ok")
         return redirect(url_for("pengaturan"))
     return render_template("pengaturan.html", default=cfg(""))
@@ -804,7 +798,7 @@ def profil():
             else:
                 db().execute("UPDATE users SET nama=?,email=? WHERE id=?", (nama, email, u["id"]))
                 session["nama"] = nama
-                log("ubah profil"); db().commit(); flash("Profil disimpan", "ok")
+                db().commit(); flash("Profil disimpan", "ok")
         else:
             if not check_password_hash(u["pw"], f["lama"]):
                 flash("Password lama salah")
@@ -817,7 +811,7 @@ def profil():
             else:
                 db().execute("UPDATE users SET pw=? WHERE id=?", (generate_password_hash(f["baru"]), u["id"]))
                 session.pop("wajib", None)
-                log("ganti password"); db().commit(); flash("Password diganti", "ok")
+                db().commit(); flash("Password diganti", "ok")
         return redirect(url_for("profil"))
     awal = bool(mhs and u["lahir"] and check_password_hash(u["pw"], pw_lahir(u["lahir"])))  # masih password bawaan (tanggal lahir)
     return render_template("profil.html", u=u, mhs=mhs, awal=awal, wajib=session.get("wajib"))
