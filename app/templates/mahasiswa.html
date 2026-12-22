@@ -49,7 +49,7 @@
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.open);d.querySelector('form').reset();d.showModal()});
 document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d)d.close()});d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())});
 document.querySelectorAll('button.edit').forEach(b=>b.onclick=()=>{const d=document.getElementById('dlg-edit'),f=d.querySelector('form'),x=b.dataset;
- f.reset();f.id.value=x.id;f.nama.value=x.nama;f.lahir.value=x.lahir;f.prodi.value=x.prodi;f.angkatan.value=x.angkatan;document.getElementById('e-nim').textContent='('+x.nim+')';d.showModal()});
+ HTMLFormElement.prototype.reset.call(f);f.id.value=x.id;f.nama.value=x.nama;f.lahir.value=x.lahir;f.prodi.value=x.prodi;f.angkatan.value=x.angkatan;document.getElementById('e-nim').textContent='('+x.nim+')';d.showModal()});
 const fi=document.getElementById('fi'),di=document.getElementById('drop-i');
 fi.onchange=()=>document.getElementById('drop-it').textContent=fi.files[0]?fi.files[0].name:'Pilih file Excel atau seret ke sini';
 ['dragenter','dragover'].forEach(n=>di.addEventListener(n,e=>{e.preventDefault();di.classList.add('over')}));
