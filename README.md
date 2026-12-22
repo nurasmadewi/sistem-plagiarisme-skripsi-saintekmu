@@ -44,7 +44,7 @@ Buka <http://127.0.0.1:5000> lalu masuk sebagai admin awal:
 |---|---|
 | `admin@saintekmu.ac.id` | `admin123` |
 
-Sistem akan meminta password diganti saat login pertama.
+Setelah login, pengguna langsung masuk ke halamannya. Password dapat diganti kapan saja lewat menu **Profil** > **Reset Password** (berlaku untuk admin, kaprodi, dan mahasiswa).
 
 ## Database
 
@@ -62,7 +62,6 @@ Sistem akan meminta password diganti saat login pertama.
 |---|---|---|
 | `SECRET_KEY` | kunci sesi login; isi teks acak panjang agar login tidak hilang saat restart | acak tiap start |
 | `DB_PATH` | lokasi file database | `app/plagiasi.db` |
-| `WAJIB_GANTI_PW` | `0` untuk mematikan kewajiban ganti password awal (hanya untuk uji) | aktif |
 
 Agar bisa diakses dari komputer lain di jaringan: `python -m flask --app app run --host 0.0.0.0 --port 5000`.
 

@@ -2,7 +2,6 @@ import io, os, tempfile
 import docx
 
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "t.db")
-os.environ["WAJIB_GANTI_PW"] = "0"  # tes lain tidak diwajibkan ganti password
 import app as A
 
 
@@ -339,26 +338,19 @@ def test_angkatan():
     m = A.app.test_client(); login(m, "2301030055", "02012004"); assert b"2023" in m.get("/profil").data
 
 
-def test_wajib_ganti_password_bawaan():
-    A.WAJIB_GANTI_PW = True
-    try:
-        adm = A.app.test_client(); login(adm, "admin@saintekmu.ac.id", "admin123")
-        assert adm.get("/dashboard").headers["Location"].endswith("/profil") and adm.get("/users").status_code == 302  # semua halaman diarahkan
-        assert adm.get("/profil").status_code == 200 and b"Ganti password dulu" in adm.get("/profil").data
-        adm.post("/profil", data=dict(aksi="password", lama="admin123", baru="admin123", baru2="admin123"))
-        assert adm.get("/dashboard").status_code == 302  # tetap wajib: password baru harus berbeda
-        adm.post("/profil", data=dict(aksi="password", lama="admin123", baru="passbaru9", baru2="passbaru9"))
-        assert adm.get("/dashboard").status_code == 200 and adm.get("/users").status_code == 200
-        A.app.test_client().post("/login", data=dict(username="admin@saintekmu.ac.id", password="passbaru9"))
-        a2 = A.app.test_client(); login(a2, "admin@saintekmu.ac.id", "passbaru9"); assert a2.get("/dashboard").status_code == 200  # login berikutnya tidak diwajibkan
-        # mahasiswa dengan password tanggal lahir
-        a2.post("/mahasiswa", data=dict(aksi="tambah", nim="2201030191", nama="Mhs Wajib", lahir="2003-08-17", prodi="Sistem Informasi"))
-        m = A.app.test_client(); login(m, "2201030191", "17082003")
-        assert m.get("/dokumen").status_code == 302 and m.get("/profil").status_code == 200
-        m.post("/profil", data=dict(aksi="password", lama="17082003", baru="rahasia77", baru2="rahasia77"))
-        assert m.get("/dokumen").status_code == 200
-        # kaprodi (password dari admin) tidak dipaksa
-        a2.post("/users", data=dict(nama="Kaprodi W", email="kw@k.id", password="rahasia1", role="kaprodi", prodi="Sistem Informasi"))
-        k = A.app.test_client(); login(k, "kw@k.id", "rahasia1"); assert k.get("/dashboard").status_code == 200
-    finally:
-        A.WAJIB_GANTI_PW = False
+def test_login_langsung_masuk_ganti_password_di_profil():
+    # login berhasil langsung ke dashboard, walau masih password bawaan; tidak ada paksaan ganti password
+    adm = A.app.test_client(); r = login(adm, "admin@saintekmu.ac.id", "admin123")
+    assert b"Dashboard" in r.data and adm.get("/dashboard").status_code == 200 and adm.get("/users").status_code == 200
+    adm.post("/mahasiswa", data=dict(aksi="tambah", nim="2201030191", nama="Mhs Langsung", lahir="2003-08-17", prodi="Sistem Informasi"))
+    adm.post("/users", data=dict(nama="Kaprodi W", email="kw@k.id", password="rahasia1", role="kaprodi", prodi="Sistem Informasi"))
+    for ident, lama, baru, hal in (("2201030191", "17082003", "rahasia77", "/dokumen"), ("kw@k.id", "rahasia1", "rahasia88", "/dashboard")):
+        c = A.app.test_client(); login(c, ident, lama)
+        assert c.get(hal).status_code == 200 and c.get("/dashboard").status_code == 200  # tidak diarahkan ke profil
+        assert b"Ganti password dulu" not in c.get("/profil").data and b"Reset Password" in c.get("/profil").data
+        assert b"Password diganti" in c.post("/profil", data=dict(aksi="password", lama=lama, baru=baru, baru2=baru), follow_redirects=True).data
+        c2 = A.app.test_client(); assert b"salah" in login(c2, ident, lama).data  # password lama tidak berlaku lagi
+        login(c2, ident, baru); assert c2.get("/dashboard").status_code == 200
+    # admin juga ganti password lewat profil
+    assert b"Password diganti" in adm.post("/profil", data=dict(aksi="password", lama="admin123", baru="passbaru9", baru2="passbaru9"), follow_redirects=True).data
+    assert b"salah" in login(A.app.test_client(), "admin@saintekmu.ac.id", "admin123").data

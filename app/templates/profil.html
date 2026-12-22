@@ -1,8 +1,7 @@
 {% extends "base.html" %}{% from "_m.html" import ic with context %}
 {% block title %}Profil{% endblock %}
 {% block body %}
-{% if wajib %}<div class="warn-bar" style="max-width:860px;margin-bottom:16px"><b>Ganti password dulu sebelum memakai sistem.</b> Password Anda masih password bawaan. Isi password baru di jendela yang terbuka.</div>
-{% elif awal %}<div class="warn-bar" style="max-width:860px;margin-bottom:16px"><b>Password Anda masih password awal (tanggal lahir).</b> Klik Reset Password untuk menggantinya supaya akun lebih aman.</div>{% endif %}
+{% if awal %}<div class="warn-bar" style="max-width:860px;margin-bottom:16px"><b>Password Anda masih password awal (tanggal lahir).</b> Klik Reset Password untuk menggantinya supaya akun lebih aman.</div>{% endif %}
 <div class="card pf">
 <div class="pf-head">
 <span class="av">{{ (u.nama or u.username)[:1]|upper }}</span>
@@ -37,6 +36,5 @@
 <script>
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.open);d.querySelector('form').reset();d.showModal()});
 document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d)d.close()});d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())});
-{% if wajib %}document.getElementById('dlg-pw').showModal();{% endif %}
 </script>
 {% endblock %}

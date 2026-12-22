@@ -52,7 +52,7 @@ def init_db():
     for c, ddl in (("jenis", "TEXT DEFAULT 'periksa'"), ("penulis", "TEXT"), ("tahun", "TEXT"), ("prodi", "TEXT"), ("nim", "TEXT"), ("skip", "TEXT"), ("teks", "TEXT")):
         if c not in dcols:
             con.execute(f"ALTER TABLE docs ADD COLUMN {c} {ddl}")
-    if not con.execute("SELECT 1 FROM users").fetchone():  # akun awal, WAJIB diganti
+    if not con.execute("SELECT 1 FROM users").fetchone():  # akun awal; password dapat diganti di halaman Profil
         con.execute("INSERT INTO users(username,pw,role) VALUES('admin',?, 'admin')",
                     (generate_password_hash("admin123"),))
     for i, n in con.execute("SELECT id,username FROM users WHERE role='mahasiswa' AND angkatan IS NULL").fetchall():
@@ -60,15 +60,6 @@ def init_db():
     con.execute("UPDATE users SET role='admin' WHERE role='dosen'")  # role dosen dihapus: tersisa admin (kaprodi) dan mahasiswa
     con.execute("UPDATE users SET email='admin@saintekmu.ac.id' WHERE username='admin' AND role='admin' AND (email IS NULL OR email='')")  # admin login dengan email
     con.commit(); con.close()
-
-
-WAJIB_GANTI_PW = os.environ.get("WAJIB_GANTI_PW", "1") != "0"  # tes otomatis mematikannya
-
-
-@app.before_request
-def paksa_ganti_password():
-    if session.get("wajib") and request.endpoint not in ("profil", "logout", "static"):
-        return redirect(url_for("profil"))
 
 
 def login_required(*roles):
@@ -158,9 +149,6 @@ def login():
         if u and check_password_hash(u["pw"], request.form["password"]):
             session.clear()
             session.update(uid=u["id"], user=u["username"], nama=u["nama"], role=u["role"], prodi=u["prodi"])
-            if WAJIB_GANTI_PW and (u["role"] == "admin" and check_password_hash(u["pw"], "admin123")
-                                   or u["role"] == "mahasiswa" and u["lahir"] and check_password_hash(u["pw"], pw_lahir(u["lahir"]))):
-                session["wajib"] = True  # masih password bawaan: harus diganti dulu
             session.permanent = bool(request.form.get("remember"))  # tanpa centang: berakhir saat browser ditutup
             db().commit()
             return redirect(url_for("dashboard"))
@@ -810,11 +798,10 @@ def profil():
                 flash("Password baru harus berbeda dari password lama")
             else:
                 db().execute("UPDATE users SET pw=? WHERE id=?", (generate_password_hash(f["baru"]), u["id"]))
-                session.pop("wajib", None)
                 db().commit(); flash("Password diganti", "ok")
         return redirect(url_for("profil"))
     awal = bool(mhs and u["lahir"] and check_password_hash(u["pw"], pw_lahir(u["lahir"])))  # masih password bawaan (tanggal lahir)
-    return render_template("profil.html", u=u, mhs=mhs, awal=awal, wajib=session.get("wajib"))
+    return render_template("profil.html", u=u, mhs=mhs, awal=awal)
 
 
 init_db()
