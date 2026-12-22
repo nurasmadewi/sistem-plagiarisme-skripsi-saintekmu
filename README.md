@@ -7,8 +7,8 @@ Skripsi: *Sistem Pendeteksi Dokumen Menggunakan Algoritma Rabin-Karp untuk Mende
 ## Fitur
 
 - **Mahasiswa**: login dengan NIM, unggah dokumen, lihat hasil per bab, unduh laporan PDF, riwayat pemeriksaan.
-- **Kaprodi** (satu per program studi): memantau mahasiswa prodinya per angkatan, melihat hasil dan PDF, mengatur batas kemiripan prodinya sendiri.
-- **Admin**: kelola arsip skripsi pembanding, daftar mahasiswa (termasuk impor Excel), akun kaprodi/admin, dan pengaturan bawaan.
+- **Kaprodi** (satu per program studi): memantau mahasiswa prodinya per angkatan, melihat hasil per bab, dan mengunduh laporan PDF. Kaprodi tidak mengatur batas kemiripan.
+- **Admin**: kelola arsip skripsi pembanding, daftar mahasiswa (termasuk impor Excel), akun kaprodi/admin, dan pengaturan batas kemiripan serta panjang potongan kata.
 - Bagian yang tidak diperiksa (sampul, kata pengantar, daftar isi, dst.) otomatis dikecualikan; bab diproses terpisah.
 - Dokumen selalu dibandingkan dengan **semua** dokumen di database, lintas program studi.
 
@@ -17,7 +17,7 @@ Skripsi: *Sistem Pendeteksi Dokumen Menggunakan Algoritma Rabin-Karp untuk Mende
 1. Teks dinormalisasi: huruf kecil, hapus tanda baca dan stopword, stemming bahasa Indonesia (PySastrawi).
 2. Teks dipotong menjadi rangkaian **k kata** (bawaan k = 3), tiap potongan di-hash dengan Rabin-Karp (rolling hash), lalu dicocokkan dan diverifikasi.
 3. Kemiripan `P = S / T × 100` (S = potongan yang sama, T = seluruh potongan).
-4. Kategori bawaan: **Diterima** ≤ 20%, **Perlu revisi** 20–50%, **Plagiarisme** > 50%. Batas dapat diubah admin dan kaprodi.
+4. Kategori bawaan: **Diterima** ≤ 20%, **Perlu revisi** 20–50%, **Plagiarisme** > 50%. Batas dapat diubah oleh admin.
 
 ## Teknologi
 

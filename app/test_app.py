@@ -51,18 +51,23 @@ def test_alur_lengkap():
     assert c.get("/doc/1").status_code == 404  # arsip
     assert all(c.get(p).status_code == 403 for p in ("/dokumen", "/users", "/mahasiswa")) and c.post("/arsip").status_code == 403
     assert b"Penilaian dosen" not in c.get("/doc/2").data
-    # batas kemiripan khusus prodi TI (95%/99%); prodi lain tetap bawaan (20%/50%)
-    assert b"Pengaturan disimpan" in c.post("/pengaturan", data=dict(ok="95", plag="99"), follow_redirects=True).data
-    assert b"kemiripan &gt; 95%" in c.get("/dashboard").data
-    assert c.post("/pengaturan", data=dict(ok="60", plag="40")).status_code == 302 and b"kemiripan &gt; 95%" in c.get("/dashboard").data  # tidak valid ditolak
+    # kaprodi hanya melihat hasil: tidak ada menu/halaman Pengaturan, tidak ada kalimat keputusan akhir
+    assert c.get("/pengaturan").status_code == 403 and c.post("/pengaturan", data=dict(ok="95", plag="99")).status_code == 403
+    assert b'href="/pengaturan"' not in c.get("/dashboard").data and b"Keputusan akhir" not in c.get("/dashboard").data
+    import pymupdf
+    teks = " ".join(pg.get_text() for pg in pymupdf.open("pdf", c.get("/doc/2/pdf").data)).replace("\n", " ")
+    assert "keputusan akhir" not in teks.lower() and "alat bantu untuk melihat hasil pemeriksaan" in teks
+    # batas khusus prodi lama (diset kaprodi) tidak dipakai; semua prodi memakai batas admin
+    con = A.sqlite3.connect(A.DB); con.executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", [("ok:Teknik Informatika", "95"), ("plag:Teknik Informatika", "99")]); con.commit(); con.close()
+    assert b"kemiripan &gt; 20%" in c.get("/dashboard").data and b"kemiripan &gt; 95%" not in c.get("/dashboard").data
     c.get("/logout")
-    login(c, "2201030011", "17082003")  # mahasiswa TI mengikuti batas prodinya
-    assert b"0&ndash;95%" in c.get("/dashboard").data
+    login(c, "2201030011", "17082003")  # mahasiswa TI memakai batas admin
+    assert b"0&ndash;20%" in c.get("/dashboard").data and b"Keputusan akhir" not in c.get("/dashboard").data
     c.get("/logout")
     login(c, "ksd@kampus.id", "rahasia1")
     assert b"kemiripan &gt; 20%" in c.get("/dashboard").data and b"Mhs Uji" not in c.get("/prodi/2022").data
     assert b"Plagiarisme" in c.get("/prodi/2022").data
-    assert b"Pengaturan lanjutan" not in c.get("/pengaturan").data  # panjang potongan hanya admin
+    assert c.get("/pengaturan").status_code == 403
 
 
 def test_mahasiswa_didaftarkan_admin():

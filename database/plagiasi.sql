@@ -63,8 +63,7 @@ CREATE TABLE IF NOT EXISTS results (
 
 -- ---------------------------------------------------------------------
 -- 4. settings : pengaturan sistem
---    k = 'ok' | 'plag' | 'k'                  -> bawaan admin
---    k = 'ok:<prodi>' | 'plag:<prodi>'        -> batas khusus prodi, ditetapkan kaprodi
+--    k = 'ok' | 'plag' | 'k'                  -> batas kemiripan dan panjang potongan, diatur admin
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS settings (
     k  TEXT PRIMARY KEY,

@@ -80,7 +80,7 @@ MENU = {
     "admin": [("dashboard", "Dashboard", "home"), ("index", "Kelola Dokumen", "file"), ("mahasiswa", "Daftar Mahasiswa", "id"),
               ("pengaturan", "Pengaturan", "sliders"), ("users", "Pengguna", "users"),
               ("profil", "Profil", "user")],
-    "kaprodi": [("dashboard", "Dashboard", "home"), ("prodi", "Mahasiswa", "id"), ("pengaturan", "Pengaturan", "sliders"), ("profil", "Profil", "user")],
+    "kaprodi": [("dashboard", "Dashboard", "home"), ("prodi", "Mahasiswa", "id"), ("profil", "Profil", "user")],  # kaprodi hanya melihat hasil
     "mahasiswa": [("dashboard", "Dashboard", "home"), ("index", "Dokumen Saya", "file"), ("profil", "Profil", "user")],
 }
 ACTIVE = {"doc": "index", "doc_edit": "index", "prodi_angkatan": "prodi"}  # untuk kaprodi, halaman dokumen menyala di menu Mahasiswa (lihat ctx)
@@ -101,21 +101,14 @@ ICONS = {
 }
 
 
-def cfg(prodi=None):
-    """Batas kemiripan: bawaan admin, ditimpa batas yang ditetapkan kaprodi untuk prodinya (kunci 'ok:<prodi>').
-    Tanpa argumen = prodi dokumen yang sedang dibuka / prodi pengguna. cfg("") = bawaan saja."""
-    if prodi is None:
-        prodi = g.get("prodi") or session.get("prodi") or ""
-    cache = g.__dict__.setdefault("cfgs", {})
-    if prodi not in cache:
-        c, rows = dict(DEF), db().execute("SELECT k,v FROM settings").fetchall()
-        for r in rows:
-            if ":" not in r["k"]: c[r["k"]] = int(r["v"])
-        for r in rows:
-            a, _, p = r["k"].partition(":")
-            if p and p == prodi: c[a] = int(r["v"])
-        cache[prodi] = c
-    return cache[prodi]
+def cfg():
+    """Batas kemiripan dan panjang potongan kata, hanya diatur admin dan berlaku untuk semua prodi."""
+    if "cfg" not in g:
+        c = dict(DEF)
+        for r in db().execute("SELECT k,v FROM settings").fetchall():
+            if r["k"] in DEF: c[r["k"]] = int(r["v"])  # kunci lama 'ok:<prodi>' (batas kaprodi) tidak dipakai lagi
+        g.cfg = c
+    return g.cfg
 
 
 @app.context_processor
@@ -207,9 +200,8 @@ def dashboard():
         n_arsip = one("SELECT COUNT(*) FROM docs WHERE jenis='arsip'")
         rows = doc_rows("WHERE d.jenis='periksa'")
         mp = [r["maxp"] or 0 for r in rows]
-        cs = [cfg(r["uprodi"] or "") for r in rows]  # tiap dokumen dinilai dengan batas prodi pemiliknya (ditetapkan kaprodi)
-        st = dict(total=len(rows), arsip=n_arsip, mhs=one("SELECT COUNT(*) FROM users WHERE role='mahasiswa'"), perhatian=sum(p > k["ok"] for p, k in zip(mp, cs)),
-                  dist=dict(ok=sum(p <= k["ok"] for p, k in zip(mp, cs)), sedang=sum(k["ok"] < p <= k["plag"] for p, k in zip(mp, cs)), tinggi=sum(p > k["plag"] for p, k in zip(mp, cs))),
+        st = dict(total=len(rows), arsip=n_arsip, mhs=one("SELECT COUNT(*) FROM users WHERE role='mahasiswa'"), perhatian=sum(p > c["ok"] for p in mp),
+                  dist=dict(ok=sum(p <= c["ok"] for p in mp), sedang=sum(c["ok"] < p <= c["plag"] for p in mp), tinggi=sum(p > c["plag"] for p in mp)),
                   avg=(sum(r["secs"] or 0 for r in rows) / len(rows)) if rows else 0)
         cmp_ = [r["maxp"] for r in rows if r["maxp"] is not None]  # hanya dokumen yang punya pembanding
         st.update(avgp=(sum(cmp_) / len(cmp_)) if cmp_ else None)
@@ -402,11 +394,10 @@ def olah(d, rs):
 
 
 def akses(d):
-    """Mahasiswa hanya dokumennya sendiri; kaprodi hanya hasil pemeriksaan mahasiswa prodinya. Batas kemiripan mengikuti prodi pemilik."""
+    """Mahasiswa hanya dokumennya sendiri; kaprodi hanya hasil pemeriksaan mahasiswa prodinya."""
     r = session["role"]
     if not d or (r == "mahasiswa" and d["owner"] != session["uid"]) or (r == "kaprodi" and (d["jenis"] != "periksa" or d["uprodi"] != session["prodi"])):
         abort(404)
-    g.prodi = d["uprodi"] or ""
 
 
 @app.route("/doc/<int:id>")
@@ -478,7 +469,7 @@ def doc_pdf(id):
 {('<h3>Ringkasan per bab</h3><table class="src">' + ring + '</table>') if babs else '<p class="cat">Teks dokumen ini tidak tersimpan (diperiksa sebelum fitur teks per bab ada), jadi laporan ini tanpa teks bertanda. Periksa ulang dokumen untuk mendapatkannya.</p>'}
 {'<h3>Bagian yang tidak diperiksa</h3><ul>' + skip + '</ul>' if skip else ''}
 <p class='cat'>Catatan: teks yang <span class='hl'>distabilo kuning</span> memiliki potongan {k} kata yang sama dengan dokumen sumber; angka kecil di sebelahnya adalah nomor sumber di atas.
-Hasil ini alat bantu, keputusan akhir ada di kaprodi.</p>
+Hasil sistem merupakan alat bantu untuk melihat hasil pemeriksaan kemiripan dokumen.</p>
 """
     css = """body{font-family:sans-serif;font-size:10pt;line-height:1.45}h1{font-size:18pt;color:#4d38a6;margin:0}h2.bab{font-size:13pt;color:#4d38a6;margin:18pt 0 6pt}
 h3{font-size:11.5pt;color:#4d38a6;margin:14pt 0 4pt}.sub{color:#666;margin:2pt 0 12pt}.pb{font-size:9pt;color:#777;font-weight:normal}
@@ -743,31 +734,27 @@ def mahasiswa():
 
 
 @app.route("/pengaturan", methods=["GET", "POST"])
-@login_required("admin", "kaprodi")
+@login_required("admin")
 def pengaturan():
-    prodi = session["prodi"] if session["role"] == "kaprodi" else ""  # kaprodi mengatur batas prodinya sendiri; admin mengatur bawaan + panjang potongan
-    sfx = f":{prodi}" if prodi else ""
+    """Batas kemiripan dan panjang potongan kata hanya diatur admin."""
     if request.method == "POST":
         if request.form.get("reset"):
-            if prodi:
-                db().execute("DELETE FROM settings WHERE k IN (?,?)", ("ok" + sfx, "plag" + sfx))
-            else:
-                db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", list(DEF.items()))
+            db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", list(DEF.items()))
             db().commit()
             flash("Pengaturan dikembalikan ke bawaan", "ok")
             return redirect(url_for("pengaturan"))
         try:
             ok, plag = int(request.form["ok"]), int(request.form["plag"])
-            k = None if prodi else int(request.form["k"])
-            if not (1 <= ok < plag <= 99 and (k is None or 2 <= k <= 10)): raise ValueError
+            k = int(request.form["k"])
+            if not (1 <= ok < plag <= 99 and 2 <= k <= 10): raise ValueError
         except (ValueError, KeyError):
             flash("Batas Diterima harus lebih kecil dari batas Perlu revisi (angka 1-99), panjang potongan 2-10 kata")
         else:
-            db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", [("ok" + sfx, ok), ("plag" + sfx, plag)] + ([("k", k)] if k else []))
+            db().executemany("INSERT OR REPLACE INTO settings VALUES(?,?)", [("ok", ok), ("plag", plag), ("k", k)])
             db().commit()
             flash("Pengaturan disimpan", "ok")
         return redirect(url_for("pengaturan"))
-    return render_template("pengaturan.html", default=cfg(""))
+    return render_template("pengaturan.html", default=DEF)
 
 
 @app.route("/profil", methods=["GET", "POST"])

@@ -24,7 +24,7 @@
       <li><i style="background:#f9a01b"></i>Perlu revisi<span class="mute">{{ cfg.ok }}&ndash;{{ cfg.plag }}%</span></li>
       <li><i style="background:#d64545"></i>Plagiarisme<span class="mute">di atas {{ cfg.plag }}%</span></li>
     </ul>
-    <p class="mute" style="margin:14px 0 0;font-size:12px">Hasil adalah alat bantu. Keputusan akhir ada di kaprodi.</p></div>
+    <p class="mute" style="margin:14px 0 0;font-size:12px">Hasil sistem merupakan alat bantu untuk melihat hasil pemeriksaan kemiripan dokumen.</p></div>
 </div>
 <div class="card"><div class="card-head"><h3 style="margin:0">Riwayat pemeriksaan</h3>{% if st.total > 5 %}<a class="lnk" href="/dokumen">Lihat semua</a>{% endif %}</div>
 <div class="tbl"><table class="kd"><tr><th>Judul</th><th>Tanggal</th><th>Kemiripan</th></tr>
@@ -72,6 +72,6 @@
         <li><i style="background:#f9a01b"></i>Perlu revisi ({{ cfg.ok }}&ndash;{{ cfg.plag }}%)<b>{{ d.sedang }}</b></li>
         <li><i style="background:#d64545"></i>Plagiarisme (&gt; {{ cfg.plag }}%)<b>{{ d.tinggi }}</b></li>
       </ul></div>
-    <p class="mute" style="margin:14px 0 0;font-size:12px">Dihitung dari pemeriksaan terakhir tiap mahasiswa. Batas dapat diubah di menu Pengaturan.</p></div>
+    <p class="mute" style="margin:14px 0 0;font-size:12px">Dihitung dari pemeriksaan terakhir tiap mahasiswa. Batas kemiripan diatur oleh admin.</p></div>
 {% endif %}
 {% endblock %}
